@@ -154,4 +154,15 @@ with TemporaryDirectory() as folder:
     replay('report/regression.json', '--check', expected=10)
     replay('report/regression.json', '--check', '--fixed')
     subprocess.run([sys.executable, 'render_report.py'], cwd=root, check=True)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
+        for width in (320, 375, 1280):
+            page = browser.new_page(viewport={"width": width, "height": 800})
+            page.goto((root / "report/index.html").resolve().as_uri())
+            state = page.locator("aside > p").last
+            assert state.is_visible() and "saved = true" in state.inner_text()
+            assert "recent = false" in state.inner_text()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+            page.close()
+        browser.close()
     print('PASS shelf regression exits 10 then 0 and report rebuilds')

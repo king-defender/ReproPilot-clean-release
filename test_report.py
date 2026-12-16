@@ -103,3 +103,27 @@ class ReportTests(unittest.TestCase):
             (root / 'manifest.json').unlink()
             with self.assertRaisesRegex(SystemExit, 'Missing manifest'):
                 refresh(root)
+
+    def test_click_sequences_and_width_types(self):
+        for invalid in ('abc', [''], ['  '], [None], [42]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                render(dict(self.data, original=invalid, reduced=invalid),
+                       dict(self.case, actions=invalid))
+        with self.assertRaises(ValueError):
+            render(dict(self.data, original='#show'), self.case)
+        self.data['direct']['width'] = 360.0
+        with self.assertRaises(ValueError):
+            render(self.data, self.case)
+
+    def test_selected_state_visible_without_expanding(self):
+        self.case.update(pressed=[], selected=[['<saved>', 'true'], ['recent', 'false']])
+        for key in ('direct', 'broken', 'repaired'):
+            self.data[key].update(pressed=[], selected=self.case['selected'])
+        html = render(self.data, self.case)
+        self.assertIn('aria-selected · &lt;saved&gt; = true, recent = false',
+                      html.split('<details>')[0])
+        for key in ('direct', 'broken', 'repaired'):
+            for invalid in (None, [], [['recent', 'true']]):
+                with self.subTest(key=key, invalid=invalid), self.assertRaises(ValueError):
+                    render(dict(self.data, **{key: dict(self.data[key], selected=invalid)}),
+                           self.case)

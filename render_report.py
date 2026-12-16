@@ -13,6 +13,10 @@ def render(data, case):
     actions = data['reduced']
     if actions != case['actions'] or type(width) is not int or width <= 0:
         raise ValueError('Regression does not match result')
+    for steps in (actions, data['original']):
+        if not isinstance(steps, list) or not all(
+                isinstance(step, str) and step.strip() for step in steps):
+            raise ValueError('Expected a list of nonempty click selectors')
     original = iter(data['original'])
     if not all(step in original for step in actions):
         raise ValueError('Reduced actions must preserve original order')
@@ -24,7 +28,8 @@ def render(data, case):
         row = data[key]
         px = row['overflow']
         if (row.get('selected') != case.get('selected')
-                or row.get('pressed') != case.get('pressed') or row['width'] != width or row['content'] != case['expected']
+                or row.get('pressed') != case.get('pressed')
+                or type(row['width']) is not int or row['width'] != width or row['content'] != case['expected']
                 or type(px) is not int or (px <= 0 if key == 'broken' else px != 0)):
             raise ValueError(f'Inconsistent control or measurement for {key}')
         cards.append(f"""<article class="{key}"><h2>{label}</h2>
@@ -62,14 +67,15 @@ aside,details{{margin:18px 0}}summary{{cursor:pointer}}
 <p>{escape(case['page'])} · Target <code>{escape(case['target'])}</code></p>
 <aside><b>Click count · {len(data["original"])} to {len(actions)}</b>
 <p>{path(actions)}</p>
+<p><b>Matched state</b> · {escape(state)}</p>
 <details><summary>Original clicks and matched text</summary>
-<p>{path(data['original'])}</p><p>{escape(state)}</p>{escape(case['expected'])}</details></aside>
+<p>{path(data['original'])}</p>{escape(case['expected'])}</details></aside>
 <section>{''.join(cards)}</section>
 <h2>Replay from the project folder</h2>
 <p><code>python repro.py report/regression.json --check</code> expects exit 10.
 Append <code>--fixed</code> for exit 0. Exit 2 indicates an invalid comparison.</p>
 <p><a href="result.json">Measurements</a> · <a href="regression.json">Replay case</a></p>
-<p>Matching uses width, target text and recorded button states when available. The fixture supplies the repair.
+<p>Matching uses width, target text and recorded pressed and selected states when available. The fixture supplies the repair.
 These screenshots document one run at one width.</p></main></html>"""
 
 
