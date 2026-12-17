@@ -28,6 +28,10 @@ def selection(folder, baseline, config, gaps):
     changes = sorted(k for k in old.keys() | new.keys() if old.get(k)!=new.get(k))
     if not changes or old.keys()!=new.keys():
         return None, changes, 'no change or file set changed'
+    for binding in config.values():
+        page = binding.get("page")
+        if not isinstance(page,str) or page not in new or "/" in page or not page.endswith(".html"):
+            return None, changes, "noncanonical or missing page"
     pages = {b['page'] for b in config.values()}
     if any('/' in k or not k.endswith('.html') or k not in pages for k in changes):
         return None, changes, 'shared or unknown change'
@@ -106,12 +110,29 @@ def outcome(report):
 def render(report):
     def e(value):
         return escape(str(value))
-    parts = ['<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">',
-             '<title>ReproPilot regression</title><style>body{font:16px/1.55 system-ui;color:#19324a;margin:4% auto;padding:0 4%;max-width:1080px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.55em;border-bottom:1px solid #ccd9df;overflow-wrap:anywhere}strong{color:#933412}section{overflow:auto}p{overflow-wrap:anywhere}</style>',
-             '<h1>ReproPilot · '+e(report['mode'])+'</h1>',
-             f"<p>{e(report['scope'])} · {e(report['reason'])} · fixed flag {e(report['fixed'])}</p>",
+    styles = """
+    *{box-sizing:border-box}body{font:16px/1.5 system-ui;color:#183343;background:#f5f8fa;
+    margin:auto;padding:32px 4%;max-width:1230px}h1,h2{line-height:1.2;letter-spacing:-.03em}
+    h1{margin:8px 0 14px}h2{font-size:21px;margin-top:30px}small{font-weight:700;
+    letter-spacing:.1em;color:#176967}table{width:100%;border-collapse:collapse;background:white}
+    td,th{text-align:left;padding:12px;border-bottom:1px solid #dbe4ea;vertical-align:top}
+    th{background:#183343;color:white}td,p{overflow-wrap:anywhere}strong,.fail,.blocked{color:#a32b14}
+    .pass{color:#14695c}.skipped,.planned{color:#4d6170}aside{display:flex;gap:8px;flex-wrap:wrap}
+    aside div{padding:10px 16px;flex:1;background:white;border:1px solid #dbe4ea;border-radius:9px}
+    b{display:block;font-size:24px}td:nth-child(3){font-weight:700}td:nth-child(4){width:28%}
+    @media(max-width:800px){body{padding-top:18px}h1{font-size:25px}table,tbody,tr{display:block}
+    table{background:transparent}tr:first-child{display:none}tr{margin-bottom:14px;background:white;
+    border-radius:10px;padding:10px}td,td:nth-child(4){width:100%;padding:6px;display:block}
+    td:before{content:attr(data-label);display:block;color:#4d6170;font-size:12px;font-weight:600}
+    aside div{padding:8px 12px}b{font-size:20px}}
+    """
+    parts = ['<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">',
+             '<title>ReproPilot regression</title><style>'+styles+'</style>',
+             '<small>REPROPILOT / '+e(report['mode'].upper())+'</small>',
+             '<h1>'+e(report['scope'].capitalize())+' regression '+('plan' if report['mode']=='plan' else 'results')+'</h1>',
+             f"<p>{e(report['reason'].capitalize())} · {'Fixed flag enabled' if report['fixed'] else 'Default fixture mode'}</p>",
              '<p>Changed files detected · '+e(', '.join(report['changes']) or 'none listed')+'</p>',
-             '<p>'+' · '.join(f"{k} {report['counts'].get(k,0)}" for k in ('pass','fail','blocked','skipped','planned'))+'</p>',
+             '<aside>'+''.join(f"<div class='{k}'><b>{report['counts'].get(k,0)}</b>{k.title()}</div>" for k in ('pass','fail','blocked','skipped','planned'))+'</aside>',
              '<p>Journeys count once. Skipped checks remain unverified. No visual comparison.</p>',
              f"<h2>Gaps ({len(report['gaps'])})</h2>"]
     for gap in report['gaps']:
@@ -123,7 +144,8 @@ def render(report):
             for s in r.get('steps',[r]):
                 details.append(f"{s['module']} {s['id']} · {s['status']} · expected {s['expected']} · observed {s.get('actual','—')} · overflow {s.get('overflow_px','—')} · errors {s.get('errors',[])} "+s.get('reason',''))
             cells = [r['id'],r['width'],r['status'],f"{r['line']} · {r['source']}",' / '.join(filter(None,details))]
-            parts.append('<tr>'+''.join('<td>'+e(v)+'</td>' for v in cells)+'</tr>')
+            labels = ('Check','Width','Status','Source','Evidence')
+            parts.append('<tr>'+''.join(f'<td data-label="{label}" class="{e(r["status"]) if label=="Status" else ""}">'+e(v)+'</td>' for label,v in zip(labels,cells))+'</tr>')
         parts.append('</table></section>')
     return '\n'.join(parts)
 

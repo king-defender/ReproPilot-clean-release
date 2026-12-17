@@ -63,3 +63,11 @@ class Regression(unittest.TestCase):
         self.assertEqual(r['counts'],{'blocked':44,'skipped':36})
         self.assertEqual(outcome(r),2)
         self.assertTrue(all(s['status']=='blocked' for j in r['journeys'] for s in j['steps']))
+
+    def test_alias(self):
+        config=self.pack/'project.toml'
+        config.write_text(config.read_text().replace('login.html','./checkout.html'))
+        baseline=self.pack.parent/'before'
+        shutil.copytree(self.pack,baseline)
+        self.edit('checkout.html')
+        self.assertEqual(run(self.pack,baseline)['scope'],'full')
