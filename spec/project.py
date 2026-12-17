@@ -2,7 +2,7 @@
 import argparse, csv, json, os, re, subprocess, tomllib
 from collections import Counter
 from pathlib import Path
-from run import ROOT, compare
+from run import ROOT, check_frame
 
 DEMO = ROOT / 'projects/demo'
 
@@ -105,6 +105,7 @@ def visit(browser,folder,config,c,fixed,visual):
             else:
                 locator.fill(value)
         page.get_by_role('button',name=binding['button'],exact=True).click()
+        page.wait_for_function("""() => !document.querySelector('[aria-busy="true"]')""")
         target = page.get_by_role('status')
         target.wait_for(state='visible')
         page.evaluate('document.fonts.ready')
@@ -114,7 +115,7 @@ def visit(browser,folder,config,c,fixed,visual):
                  status='pass' if actual==c['expected'] and overflow<=0 and not errors else 'fail')
         if visual:
             ref = folder/'frames'/f"{c['id']}-{c['width']}.png"
-            c['visual'] = compare(ref,page.screenshot()) if ref.is_file() else {'status':'missing'}
+            c['visual'] = check_frame(ref,page)
     finally:
         page.close()
 

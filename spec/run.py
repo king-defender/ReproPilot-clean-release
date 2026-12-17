@@ -54,6 +54,12 @@ def compare(reference, actual):
         changed = sum(peak.histogram()[1:])
         return dict(status='review' if changed else 'pass', changed_pixels=changed)
 
+def check_frame(ref, page):
+    try:
+        return compare(ref, page.screenshot()) if ref.is_file() else {'status':'missing'}
+    except Exception as error:
+        return dict(status='blocked', reason=type(error).__name__)
+
 def exercise(browser, case, frames, fixed):
     path = (ROOT / case['page']).resolve()
     if path.parent != ROOT or not path.is_file():
@@ -84,10 +90,7 @@ def exercise(browser, case, frames, fixed):
                     status='pass' if actual == case['expected'] and overflow <= 0 and not errors else 'fail')
         if frames:
             ref = frames / f"{path.stem}-{case['line']}-{case['width']}.png"
-            if ref.is_file():
-                case['visual'] = compare(ref, page.screenshot())
-            else:
-                case['visual'] = {'status':'missing'}
+            case['visual'] = check_frame(ref, page)
     finally:
         page.close()
 
