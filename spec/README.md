@@ -41,3 +41,17 @@ IDs derive from module and sentence text. Edits can invalidate references. Keep 
 
 Run python spec/journey.py --fixed for the two-page demo. Without --fixed the member journey intentionally fails at 10 items. Each journeys.md line names a journey, a starting case and a destination case, then the expected destination status in quotes. Copy IDs from the plan. The second case supplies fields, with its original expected result overridden by the journey. Map next_link on the starting module in project.toml. The fixture link handles propagation of fixed mode. Chromium sessionStorage simulates membership only. Each journey starts fresh. No visual comparison in this command. Inspect gaps and step_counts alongside journey totals.
 Set next_query and next_fixed_query on the starting module to the exact destination query without the question mark. Use empty strings for no query.
+
+## Regression preview 0.17.0
+
+Use trusted, static synthetic packs with product.md and journeys.md. From the extracted root, plan first. Choose a fresh output filename outside both folders. The HTML includes source text, expected results and actual messages. Keep it private.
+
+    python spec/regression.py --fixed --html plan.html
+    python spec/regression.py --fixed --execute --html full.html
+
+For a focused check, keep an unchanged copy of the fixture directory. Edit an existing mapped HTML page in the working copy. Run both commands with the same runner, flags and environment.
+
+    python spec/regression.py projects/working --baseline projects/original --fixed --execute --html focused.html
+    python spec/regression.py projects/working --fixed --execute --html verification.html
+
+The comparison reads all files in both directories. Scope narrows only for edits to mapped root HTML pages. All journeys run. Unchanged standalone modules are marked skipped. Assume independent pages. Use a full run whenever pages share state, embed one another or reference dependencies outside the pack. Selection cannot detect changes outside those directories, including changes to the runner. No browser runs without --execute. A planning exit of 0 only means planning succeeded. Exit 1 indicates failed checks and 2 indicates gaps or blocked checks. Inspect all statuses. For screenshot comparisons use project.py --mode browser --visual separately.
