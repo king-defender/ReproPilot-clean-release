@@ -138,9 +138,18 @@ def render(report):
              '<h1>'+e(report['scope'].capitalize())+' regression '+('plan' if report['mode']=='plan' else 'results')+'</h1>',
              f"<p>{e(report['reason'].capitalize())} · {'Fixed flag enabled' if report['fixed'] else 'Default fixture mode'}</p>",
              '<p>Changed files detected · '+e(', '.join(report['changes']) or 'none listed')+'</p>',
+             '<h2>Functional checks</h2>',
              '<aside>'+''.join(f"<div class='{k}'><b>{report['counts'].get(k,0)}</b>{k.title()}</div>" for k in ('pass','fail','blocked','skipped','planned'))+'</aside>',
              '<p>Journeys count once. Skipped checks remain unverified. Journeys exclude visual comparisons.</p>',
-             f"<h2>Gaps ({len(report['gaps'])})</h2>"]
+             ]
+    if report.get('visual_requested'):
+        counts=report.get('frames',{})
+        parts.append('<h2>Standalone frames</h2>')
+        parts.append('<p>'+ ' · '.join(f"{counts.get(key,0)} {key}" for key in
+            ('pass','review','blocked','missing','planned','skipped'))+'</p>')
+        if not counts or set(counts)-{'pass'}:
+            parts.append('<strong>Visual checks incomplete or awaiting review</strong>')
+    parts.append(f"<h2>Planning and execution gaps ({len(report['gaps'])})</h2>")
     for gap in report['gaps']:
         parts.append(f"<p><strong>{e(gap['location'])}</strong> · {e(gap['reason'])} · {e(gap.get('source',''))}</p>")
     parts.append('<h2>Product requirements</h2>')

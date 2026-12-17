@@ -54,3 +54,10 @@ class Trace(unittest.TestCase):
     def test_exclusive(self):
         s='If Quantity is outside 1 to 10 exclusive, show "Error".'
         self.assertEqual(normalize(s),s)
+
+    def test_summary(self):
+        html=render(run(self.pack,visual=True))
+        self.assertIn('Functional checks',html)
+        self.assertIn('Standalone frames',html)
+        self.assertIn('72 missing',html)
+        self.assertIn('Planning and execution gaps',html)
