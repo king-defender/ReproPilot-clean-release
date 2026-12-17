@@ -1,0 +1,7 @@
+widths = [320, 375, 768, 1280]
+[Login]
+page = "login.html"
+button = "Sign in"
+[Checkout]
+page = "checkout.html"
+button = "Place order"
