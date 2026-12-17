@@ -127,3 +127,50 @@ class ReportTests(unittest.TestCase):
                 with self.subTest(key=key, invalid=invalid), self.assertRaises(ValueError):
                     render(dict(self.data, **{key: dict(self.data[key], selected=invalid)}),
                            self.case)
+
+    def test_refresh_recovery_messages_and_preservation(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from render_report import FILES, fingerprint, refresh
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'report'
+            with self.assertRaisesRegex(SystemExit, 'No report'):
+                refresh(root)
+            self.assertFalse(root.exists())
+            root.mkdir()
+            for name in FILES:
+                (root / name).write_bytes(b'placeholder')
+            (root / 'result.json').write_text(json.dumps(self.data))
+            (root / 'regression.json').write_text(json.dumps(self.case))
+            manifest = root / 'manifest.json'
+            original = json.dumps(fingerprint(root))
+            index = root / 'index.html'
+            index.write_text('previous')
+            (root / 'recorded.json').write_text('keep')
+
+            def check(message):
+                with self.assertRaisesRegex(SystemExit, message):
+                    refresh(root)
+                self.assertEqual(index.read_text(), 'previous')
+                self.assertEqual((root / 'recorded.json').read_text(), 'keep')
+                self.assertFalse((root / '.publishing').exists())
+
+            for bad in (b'{', b'\xff'):
+                manifest.write_bytes(bad)
+                check('Invalid manifest')
+            manifest.write_text(original)
+            backup = root / '.previous'
+            backup.mkdir()
+            check('interrupted')
+            self.assertTrue(backup.exists())
+            backup.rmdir()
+            for name in FILES:
+                item = root / name
+                data = item.read_bytes()
+                item.unlink()
+                check('incomplete')
+                item.write_bytes(data)
+            refresh(root)
+            self.assertIn('7 px overflow', index.read_text())

@@ -137,11 +137,25 @@ def publish(stage, folder):
 
 
 def refresh(folder):
+    if not folder.is_dir():
+        raise SystemExit('No report folder. Run repro.py first.')
     with exclusive(folder):
+        if (folder / '.previous').exists():
+            raise SystemExit('Report replacement interrupted. See README for recovery.')
         manifest = folder / 'manifest.json'
         if not manifest.exists():
             raise SystemExit('Missing manifest. Run repro.py to regenerate this report.')
-        if fingerprint(folder) != json.loads(manifest.read_text()):
+        try:
+            expected = json.loads(manifest.read_text(encoding='utf-8'))
+        except ValueError:
+            raise SystemExit('Invalid manifest. Run repro.py again.') from None
+        except OSError:
+            raise SystemExit('Cannot read manifest. Check file permissions.') from None
+        try:
+            actual = fingerprint(folder)
+        except OSError:
+            raise SystemExit('Report incomplete or unreadable. Check files and rerun repro.py.') from None
+        if actual != expected:
             raise SystemExit('Report files changed. Run repro.py again.')
         html = build(folder)
         with TemporaryDirectory(dir=folder) as temp:
