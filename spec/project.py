@@ -1,3 +1,4 @@
+from qa_trace import heading, normalize
 import hashlib
 """Compile supported product rules into cases. Never run code from an input pack in logic mode."""
 import argparse, csv, json, os, re, subprocess, tomllib
@@ -52,19 +53,18 @@ def compile_pack(folder):
     rules, gaps, cases, seen = [], [], [], set()
     module = None
     for line,s in enumerate((folder/'product.md').read_text(encoding='utf8').splitlines(),1):
-        if s.startswith('# '):
-            module = s[2:].strip()
+        if heading(s) is not None:
+            module = heading(s)
             if module not in config:
                 gaps.append([line,'unmapped module'])
         elif s.strip():
             original = s
-            s = re.sub(r'^[-*] ', '', s.strip())
+            s = re.sub(r'^(?:[-*]|[0-9]+[.)])\s+', '', s.strip())
             if not re.match(r'^[A-Za-z0-9_-]+: ', s):
                 digest = hashlib.sha256(f'{module}/{s}'.encode()).hexdigest()[:12]
                 s = f'auto-{digest}: {s}'
             key,_,rule = s.partition(': ')
-            rule = re.sub(r'^If (\w+) is empty, display ', r'\1 is required. Show ', rule)
-            rule = re.sub(r'^On success, display ', 'Valid input shows ', rule)
+            rule = normalize(rule)
             if not re.fullmatch('[A-Za-z0-9_-]+',key) or key in seen or module not in config or not rule:
                 gaps.append([line,'check module, unique ID and requirement'])
                 continue

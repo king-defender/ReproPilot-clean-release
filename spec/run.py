@@ -46,6 +46,8 @@ def compare(reference, actual):
     from PIL import Image, ImageChops
     import io
     with Image.open(reference) as a, Image.open(io.BytesIO(actual)) as b:
+        if a.format != "PNG" or getattr(a,"is_animated",False) or a.convert("RGBA").getchannel("A").getextrema() != (255,255):
+            return dict(status="blocked", reason="Expected one opaque PNG")
         if a.size != b.size:
             return dict(status='blocked', reason='Frame dimensions differ')
         diff = ImageChops.difference(a.convert('RGB'), b.convert('RGB'))

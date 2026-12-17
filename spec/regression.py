@@ -6,6 +6,7 @@ import os
 from collections import Counter
 from pathlib import Path
 from html import escape
+from qa_trace import trace
 from journey import plan, follow, sync_playwright
 from project import DEMO, compile_pack, visit
 
@@ -74,21 +75,21 @@ def exercise(folder,config,report):
                     continue
                 try:
                     if group=='cases':
-                        visit(browser,folder,config,row,report['fixed'],False)
+                        visit(browser,folder,config,row,report['fixed'],report['visual_requested'])
                     else:
                         follow(browser,folder,config,row,report['fixed'])
                 except Exception as exc:
                     row.update(status='blocked',reason=type(exc).__name__)
         browser.close()
 
-def run(folder,baseline=None,fixed=False,execute=False):
+def run(folder,baseline=None,fixed=False,execute=False,visual=False):
     folder = folder.resolve()
     try:
         report,config = prepare(folder,baseline)
     except (OSError,ValueError,KeyError,TypeError,AttributeError,IndexError) as exc:
         report = dict(scope='unavailable',changes=[],reason='invalid pack',cases=[],journeys=[],
                       gaps=[dict(location='project inputs',reason=str(exc)[:200])])
-    report.update(fixed=fixed,mode='browser' if execute else 'plan')
+    report.update(visual_requested=visual,fixed=fixed,mode='browser' if execute else 'plan')
     rows = report['cases']+report['journeys']
     if execute and rows:
         try:
@@ -100,12 +101,17 @@ def run(folder,baseline=None,fixed=False,execute=False):
                 if item['status']=='planned':
                     item.update(status='blocked',reason='execution unavailable')
     report['counts'] = dict(Counter(r['status'] for r in rows))
+    if report['scope']!='unavailable':
+        trace(folder,report,config)
     return report
 
 def outcome(report):
     if report['gaps'] or report['counts'].get('blocked') or not report['cases']:
         return 2
-    return int('fail' in report['counts'])
+    if 'fail' in report['counts']:
+        return 1
+    allowed={'planned'} if report['mode']=='plan' else {'pass'}
+    return 3 if set(report.get('frames',{}))-allowed else 0
 
 def render(report):
     def e(value):
@@ -133,16 +139,26 @@ def render(report):
              f"<p>{e(report['reason'].capitalize())} · {'Fixed flag enabled' if report['fixed'] else 'Default fixture mode'}</p>",
              '<p>Changed files detected · '+e(', '.join(report['changes']) or 'none listed')+'</p>',
              '<aside>'+''.join(f"<div class='{k}'><b>{report['counts'].get(k,0)}</b>{k.title()}</div>" for k in ('pass','fail','blocked','skipped','planned'))+'</aside>',
-             '<p>Journeys count once. Skipped checks remain unverified. No visual comparison.</p>',
+             '<p>Journeys count once. Skipped checks remain unverified. Journeys exclude visual comparisons.</p>',
              f"<h2>Gaps ({len(report['gaps'])})</h2>"]
     for gap in report['gaps']:
         parts.append(f"<p><strong>{e(gap['location'])}</strong> · {e(gap['reason'])} · {e(gap.get('source',''))}</p>")
+    parts.append('<h2>Product requirements</h2>')
+    parts.append('<p>Mapped lines have generated cases. Check execution status separately.</p>')
+    for module,info in report.get('trace',{}).items():
+        frames=' · '.join(f'{k} {v}' for k,v in info['frames'].items()) or 'none requested or available'
+        parts.append(f"<p><b>{e(module or 'Unassigned')}</b>Mapped lines {e(info['mapped'])} · Unresolved lines {e(info['unresolved'])}<br>Frames · {e(frames)}</p>")
     for group in ('cases','journeys'):
         parts.append('<h2>'+group.title()+'</h2><section><table><tr><th>Check<th>Width<th>Status<th>Source<th>Evidence</tr>')
         for r in sorted(report[group],key=lambda r:r['status'] not in ('fail','blocked')):
             details = [r.get('reason','')]
             for s in r.get('steps',[r]):
                 details.append(f"{s['module']} {s['id']} · {s['status']} · expected {s['expected']} · observed {s.get('actual','—')} · overflow {s.get('overflow_px','—')} · errors {s.get('errors',[])} "+s.get('reason',''))
+            if 'frame' in r:
+                v=r['visual']
+                details.append(r['frame']+' · '+v['status']+' '+v.get('reason',''))
+                if 'changed_pixels' in v:
+                    details.append(str(v['changed_pixels'])+' changed pixels')
             cells = [r['id'],r['width'],r['status'],f"{r['line']} · {r['source']}",' / '.join(filter(None,details))]
             labels = ('Check','Width','Status','Source','Evidence')
             parts.append('<tr>'+''.join(f'<td data-label="{label}" class="{e(r["status"]) if label=="Status" else ""}">'+e(v)+'</td>' for label,v in zip(labels,cells))+'</tr>')
@@ -155,9 +171,10 @@ if __name__=='__main__':
     parser.add_argument('--baseline',type=Path)
     parser.add_argument('--fixed',action='store_true')
     parser.add_argument('--execute',action='store_true')
+    parser.add_argument('--visual',action='store_true')
     parser.add_argument('--html',type=Path)
     args=parser.parse_args()
-    result=run(args.folder,args.baseline,args.fixed,args.execute)
+    result=run(args.folder,args.baseline,args.fixed,args.execute,args.visual)
     if args.html:
         with args.html.open('x',encoding='utf8') as f:
             f.write(render(result))

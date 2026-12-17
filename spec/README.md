@@ -55,3 +55,19 @@ For a focused check, keep an unchanged copy of the fixture directory. Edit an ex
     python spec/regression.py projects/working --fixed --execute --html verification.html
 
 The comparison reads all files in both directories. Scope narrows only for edits to mapped root HTML pages. All journeys run. Unchanged standalone modules are marked skipped. Assume independent pages. Use a full run whenever pages share state, embed one another or reference dependencies outside the pack. Selection cannot detect changes outside those directories, including changes to the runner. No browser runs without --execute. A planning exit of 0 only means planning succeeded. Exit 1 indicates failed checks and 2 indicates gaps or blocked checks. Inspect all statuses. For screenshot comparisons use project.py --mode browser --visual separately.
+
+## Requirement and design traceability 0.18.0
+
+Use one mapped module per Markdown heading (levels 1–6) in product.md. Each new heading changes the module. Numbered lists and bullets are optional. Use one supported sentence per line. For example
+
+    ## Checkout
+    1. C1: If Quantity is outside 1 to 10 inclusive, show "Quantity out of range".
+    2. C2: If Delivery is selected and Address is blank, show "Address required".
+    3. C3: When the form is submitted successfully, then show "Order ready".
+
+Keep exactly one valid result per module. Check the report for unmapped lines and unsupported wording. Mapped means a case was generated. Traceability excludes headings from requirement counts.
+
+    python spec/regression.py --visual --html inventory.html
+    python spec/regression.py --execute --fixed --visual --html reviewed.html
+
+Place exported opaque PNGs in the pack's frames directory using the exact case and width shown in the plan, such as frames/C3-1-375.png. Use 375 × 720 for that example, with the form submitted and result visible. No links are fetched. Use Pillow for execution. A planned frame only means the file exists. Extra top-level .png files are flagged. Skipped rows have no comparison. Visual status applies to standalone cases only. Compare on the same browser, operating system and fonts. Any changed RGB pixel requires review, including potential rendering noise. A match alone does not establish design approval. Exit 3 signals outstanding visual work when neither failures nor execution or planning gaps take precedence. Check every status regardless of the exit code.
