@@ -13,7 +13,7 @@ class Planning(unittest.TestCase):
     def test_prose(self):
         doc=self.folder/'product.md'
         raw='- If Email is empty, display "Email required".'
-        text=doc.read_text().replace(doc.read_text().splitlines()[1],raw).replace('L5: Valid input shows','* On success, display')
+        text=doc.read_text().replace(doc.read_text().splitlines()[1],raw).replace('L5: Valid input shows','* On success, display').replace("Signed in","Status: OK")
         doc.write_text(text)
         report,_=compile_pack(self.folder)
         self.assertFalse(report['gaps'])

@@ -47,6 +47,11 @@ def follow(browser, folder, config, row, fixed):
         else:
             page.get_by_role('link',name=start['next_link'],exact=True).click()
             page.wait_for_url(lambda url:urlsplit(url)._replace(query='',fragment='').geturl()==paths[1].as_uri())
+            expected = start["next_fixed_query" if fixed else "next_query"]
+            if urlsplit(page.url).query != expected:
+                last.update(status="blocked",reason="destination query mismatch")
+                row.update(status="fail",reason="navigation state lost")
+                return
             submit(page,end,last,errors)
         row['status'] = 'fail' if any(s['status']=='fail' for s in row['steps']) else 'pass'
     finally:

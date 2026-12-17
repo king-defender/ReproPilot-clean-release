@@ -59,7 +59,7 @@ def compile_pack(folder):
         elif s.strip():
             original = s
             s = re.sub(r'^[-*] ', '', s.strip())
-            if ': ' not in s:
+            if not re.match(r'^[A-Za-z0-9_-]+: ', s):
                 digest = hashlib.sha256(f'{module}/{s}'.encode()).hexdigest()[:12]
                 s = f'auto-{digest}: {s}'
             key,_,rule = s.partition(': ')
