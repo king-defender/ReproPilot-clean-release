@@ -1,0 +1,15 @@
+<!doctype html><meta name="viewport" content="width=device-width"><title>Account test</title>
+<style>label{display:block;margin:12px}input{max-width:100%}</style>
+<label>Email <input id="mail" type="email" required></label>
+<label><input id="biz" type="checkbox">Business</label>
+<label>Company <input id="company"></label>
+<button id="go">Continue</button><p role="status"></p>
+<script>
+const field=id=>document.getElementById(id)
+field('go').onclick=()=>{
+ const company=field('company').value.trim(), email=field('mail')
+ document.querySelector('p').textContent=field('biz').checked && !company?'Company required':
+ field('biz').checked && company.length<3?'Company too short':
+ !email.value?'Email required':!email.validity.valid?'Invalid email':'Welcome'
+}
+</script>
