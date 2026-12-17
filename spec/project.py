@@ -1,3 +1,4 @@
+import hashlib
 """Compile supported product rules into cases. Never run code from an input pack in logic mode."""
 import argparse, csv, json, os, re, subprocess, tomllib
 from collections import Counter
@@ -47,6 +48,7 @@ def compile_pack(folder):
             if r['field'] in fields:
                 raise ValueError('Duplicate example field')
             fields[r['field']] = r['value']
+    sources = {}
     rules, gaps, cases, seen = [], [], [], set()
     module = None
     for line,s in enumerate((folder/'product.md').read_text(encoding='utf8').splitlines(),1):
@@ -55,11 +57,19 @@ def compile_pack(folder):
             if module not in config:
                 gaps.append([line,'unmapped module'])
         elif s.strip():
+            original = s
+            s = re.sub(r'^[-*] ', '', s.strip())
+            if ': ' not in s:
+                digest = hashlib.sha256(f'{module}/{s}'.encode()).hexdigest()[:12]
+                s = f'auto-{digest}: {s}'
             key,_,rule = s.partition(': ')
+            rule = re.sub(r'^If (\w+) is empty, display ', r'\1 is required. Show ', rule)
+            rule = re.sub(r'^On success, display ', 'Valid input shows ', rule)
             if not re.fullmatch('[A-Za-z0-9_-]+',key) or key in seen or module not in config or not rule:
                 gaps.append([line,'check module, unique ID and requirement'])
                 continue
             seen.add(key)
+            sources[key] = original
             rules.append((line,module,key,rule))
     for name in config:
         successes = [m[1] for _,mod,_,rule in rules if mod==name and
@@ -76,7 +86,7 @@ def compile_pack(folder):
                 gaps.append([line,str(error)])
                 continue
             for i,(kind,expected,fields) in enumerate(rows,1):
-                cases.append(dict(id=f'{key}-{i}',module=name,line=line,rule=rule,
+                cases.append(dict(id=f'{key}-{i}',module=name,line=line,source=sources[key],rule=rule,
                                   kind=kind,expected=expected,fields=fields,status='planned'))
     return dict(gaps=gaps,cases=cases,widths=sorted(set(widths))),config
 
@@ -85,6 +95,23 @@ def logic(cases,fixed):
     result = subprocess.run(cmd,input=json.dumps(cases),text=True,capture_output=True,check=True,timeout=10)
     for c,actual in zip(cases,json.loads(result.stdout),strict=True):
         c.update(actual=actual,status='pass' if actual==c['expected'] else 'fail')
+
+def submit(page,binding,c,errors):
+    for field,value in c['fields'].items():
+        locator = page.get_by_label(binding.get('labels',{}).get(field,field),exact=True)
+        if isinstance(value,bool):
+            locator.set_checked(value)
+        else:
+            locator.fill(value)
+    page.get_by_role('button',name=binding['button'],exact=True).click()
+    page.wait_for_function("""() => !document.querySelector('[aria-busy="true"]')""")
+    target = page.get_by_role('status')
+    target.wait_for(state='visible')
+    page.evaluate('document.fonts.ready')
+    actual = target.inner_text().strip()
+    overflow = page.evaluate('document.documentElement.scrollWidth-innerWidth')
+    c.update(actual=actual,overflow_px=overflow,errors=errors,
+             status='pass' if actual==c['expected'] and overflow<=0 and not errors else 'fail')
 
 def visit(browser,folder,config,c,fixed,visual):
     binding = config[c['module']]
@@ -98,21 +125,7 @@ def visit(browser,folder,config,c,fixed,visual):
         errors = []
         page.on('pageerror',lambda e: errors.append(type(e).__name__))
         page.goto(path.as_uri()+('?fixed' if fixed else ''))
-        for field,value in c['fields'].items():
-            locator = page.get_by_label(binding.get('labels',{}).get(field,field),exact=True)
-            if isinstance(value,bool):
-                locator.set_checked(value)
-            else:
-                locator.fill(value)
-        page.get_by_role('button',name=binding['button'],exact=True).click()
-        page.wait_for_function("""() => !document.querySelector('[aria-busy="true"]')""")
-        target = page.get_by_role('status')
-        target.wait_for(state='visible')
-        page.evaluate('document.fonts.ready')
-        actual = target.inner_text().strip()
-        overflow = page.evaluate('document.documentElement.scrollWidth-innerWidth')
-        c.update(actual=actual,overflow_px=overflow,errors=errors,
-                 status='pass' if actual==c['expected'] and overflow<=0 and not errors else 'fail')
+        submit(page,binding,c,errors)
         if visual:
             ref = folder/'frames'/f"{c['id']}-{c['width']}.png"
             c['visual'] = check_frame(ref,page)
@@ -147,6 +160,8 @@ def execute(folder,mode,fixed=False,visual=False):
             if c['status']=='planned':
                 c.update(status='blocked')
     report['counts'] = dict(Counter(c['status'] for c in cases))
+    report['modules'] = {name:dict(Counter(c['status'] for c in cases if c['module']==name))
+                         for name in config}
     return report
 
 def outcome(r):

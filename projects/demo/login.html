@@ -4,3 +4,7 @@
 <label><input type="checkbox" name="Suspended">Suspended</label>
 <button>Sign in</button><p role="status"></p>
 <script src="logic.js"></script><script src="ui.js"></script>
+<a href="checkout.html?journey">Continue</a>
+<script>
+if (location.search === '?fixed') document.querySelector('a').search = '?journey&fixed'
+</script>

@@ -1,5 +1,6 @@
 widths = [320, 375, 768, 1280]
 [Login]
+next_link = "Continue"
 page = "login.html"
 button = "Sign in"
 [Checkout]

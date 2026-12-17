@@ -28,3 +28,15 @@ Extract source.zip. Run from its root with Python 3.12 and Node.js 20 or newer.
 The first logic run intentionally exits 1 for C1-3. The second should pass. Logic mode runs the bundled demo decision function only. Browser mode requires Playwright and Chromium as above.
 
 Copy projects/demo into another folder for a trusted synthetic project. Edit product.md using the supported sentence patterns and unique IDs. Supply one valid result per module and valid examples in examples.csv. Map local HTML pages and buttons in project.toml. Optional [Login.labels] entries map field keys to accessible names. Use a visible status region for the result. Run python spec/project.py projects/another --mode browser. Add --visual to compare frames/C1-3-375.png and equivalent ID-width PNGs at 720px height. Test reports contain example values. Never use secrets or untrusted code. Review gaps and visual results independently. New rule types or other UI conventions require adapters.
+
+## Private 0.16.0
+
+Under a mapped heading in product.md, bullets may omit IDs. For example
+
+    # Login
+    - If Email is empty, display "Email required".
+    - On success, display "Signed in".
+
+IDs derive from module and sentence text. Edits can invalidate references. Keep explicit IDs for stable journeys. Reports include original text, normalized rule and per-module counts. Unsupported lines create gaps. This is a limited grammar.
+
+Run python spec/journey.py --fixed for the two-page demo. Without --fixed the member journey intentionally fails at 10 items. Each journeys.md line names a journey, a starting case and a destination case, then the expected destination status in quotes. Copy IDs from the plan. The second case supplies fields, with its original expected result overridden by the journey. Map next_link on the starting module in project.toml. The fixture link handles propagation of fixed mode. Chromium sessionStorage simulates membership only. Each journey starts fresh. No visual comparison in this command. Inspect gaps and step_counts alongside journey totals.
