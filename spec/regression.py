@@ -78,7 +78,7 @@ def exercise(folder,config,report):
                     if group=='cases':
                         visit(browser,folder,config,row,report['fixed'],report['visual_requested'])
                     else:
-                        follow(browser,folder,config,row,report['fixed'])
+                        follow(browser,folder,config,row,report['fixed'],report['visual_requested'])
                 except Exception as exc:
                     row.update(status='blocked',reason=type(exc).__name__)
         browser.close()
@@ -112,7 +112,8 @@ def outcome(report):
     if 'fail' in report['counts']:
         return 1
     allowed={'planned'} if report['mode']=='plan' else {'pass'}
-    return 3 if set(report.get('frames',{}))-allowed else 0
+    states=set(report.get('frames',{})) | set(report.get('journey_frames',{}))
+    return 3 if states-allowed else 0
 
 def render(report):
     def e(value):
@@ -141,15 +142,16 @@ def render(report):
              '<p>Changed files detected · '+e(', '.join(report['changes']) or 'none listed')+'</p>',
              '<h2>Functional checks</h2>',
              '<aside>'+''.join(f"<div class='{k}'><b>{report['counts'].get(k,0)}</b>{k.title()}</div>" for k in ('pass','fail','blocked','skipped','planned'))+'</aside>',
-             '<p>Journeys count once. Skipped checks remain unverified. Journeys exclude visual comparisons.</p>',
+             '<p>Journeys count once. Skipped checks remain unverified.</p>',
              ]
     if report.get('visual_requested'):
-        counts=report.get('frames',{})
-        parts.append('<h2>Standalone frames</h2>')
-        parts.append('<p>'+ ' · '.join(f"{counts.get(key,0)} {key}" for key in
-            ('pass','review','blocked','missing','planned','skipped'))+'</p>')
-        if not counts or set(counts)-{'pass'}:
-            parts.append('<strong>Visual checks incomplete or awaiting review</strong>')
+        for key,title in (('frames','Standalone frames'),('journey_frames','Journey step frames')):
+            counts=report.get(key,{})
+            parts.append('<h2>'+title+'</h2>')
+            parts.append('<p>'+ ' · '.join(f"{counts.get(k,0)} {k}" for k in
+                ('pass','review','blocked','missing','planned','skipped'))+'</p>')
+            if not counts or set(counts)-{'pass'}:
+                parts.append('<strong>Visual checks incomplete or awaiting review</strong>')
     parts.append(f"<h2>Planning and execution gaps ({len(report['gaps'])})</h2>")
     for gap in report['gaps']:
         parts.append(f"<p><strong>{e(gap['location'])}</strong> · {e(gap['reason'])} · {e(gap.get('source',''))}</p>")
@@ -157,20 +159,20 @@ def render(report):
     parts.append('<p>Mapped lines have generated cases. Check execution status separately.</p>')
     for module,info in report.get('trace',{}).items():
         frames=' · '.join(f'{k} {v}' for k,v in info['frames'].items()) or 'none requested or available'
-        parts.append(f"<p><b>{e(module or 'Unassigned')}</b>Mapped lines {e(info['mapped'])} · Unresolved lines {e(info['unresolved'])}<br>Frames · {e(frames)}</p>")
+        parts.append(f"<p><b>{e(module or 'Unassigned')}</b>Mapped lines {e(info['mapped'])} · Unresolved lines {e(info['unresolved'])}<br>Standalone frames · {e(frames)}</p>")
     for group in ('cases','journeys'):
         parts.append('<h2>'+group.title()+'</h2><section><table><tr><th>Check<th>Width<th>Status<th>Source<th>Evidence</tr>')
         for r in sorted(report[group],key=lambda r:r['status'] not in ('fail','blocked')):
             details = [r.get('reason','')]
             for s in r.get('steps',[r]):
                 details.append(f"{s['module']} {s['id']} · {s['status']} · expected {s['expected']} · observed {s.get('actual','—')} · overflow {s.get('overflow_px','—')} · errors {s.get('errors',[])} "+s.get('reason',''))
-            if 'frame' in r:
-                v=r['visual']
-                details.append(r['frame']+' · '+v['status']+' '+v.get('reason',''))
-                if 'changed_pixels' in v:
-                    details.append(str(v['changed_pixels'])+' changed pixels')
-                if v.get('bounds'):
-                    details.append('Changed region [left, top, right, bottom) '+str(v['bounds']))
+                if 'frame' in s:
+                    v=s['visual']
+                    details.append(s['frame']+' · '+v['status']+' '+v.get('reason',''))
+                    if 'changed_pixels' in v:
+                        details.append(str(v['changed_pixels'])+' changed pixels')
+                    if v.get('bounds'):
+                        details.append('Changed region [left, top, right, bottom) '+str(v['bounds']))
             cells = [r['id'],r['width'],r['status'],f"{r['line']} · {r['source']}",' / '.join(filter(None,details))]
             labels = ('Check','Width','Status','Source','Evidence')
             parts.append('<tr>'+''.join(f'<td data-label="{label}" class="{e(r["status"]) if label=="Status" else ""}">'+e(v)+'</td>' for label,v in zip(labels,cells))+'</tr>')

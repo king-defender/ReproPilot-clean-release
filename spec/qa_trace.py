@@ -34,18 +34,28 @@ def trace(folder,report,config):
     report['trace']=modules
     if not report['visual_requested']:
         return
-    expected=set()
-    for row in rows:
-        name=f"{row['id']}-{row['width']}.png"
-        expected.add(name)
-        row['frame']='frames/'+name
-        if row['status'] in ('skipped','blocked'):
-            row['visual']=dict(status=row['status'])
-        elif 'visual' not in row:
-            row['visual']=dict(status='planned' if (folder/row['frame']).is_file() else 'missing')
-    report['frames']=dict(Counter(r['visual']['status'] for r in rows))
+    def inventory(items, directory, key):
+        expected=set()
+        for item,filename in items:
+            expected.add(filename)
+            item['frame']=filename
+            if item['status'] in ('skipped','blocked'):
+                item['visual']=dict(status=item['status'])
+            elif 'visual' not in item:
+                state='planned' if (folder/filename).is_file() else 'missing'
+                if report['mode']=='browser':
+                    state='blocked'
+                item['visual']=dict(status=state)
+        report[key]=dict(Counter(item['visual']['status'] for item,_ in items))
+        for file in sorted((folder/directory).glob('*.png')):
+            name=file.relative_to(folder).as_posix()
+            if name not in expected:
+                report['gaps'].append(dict(location=name,reason='no matching case and width'))
+
+    from journey import frame_name
+    inventory([(r,f"frames/{r['id']}-{r['width']}.png") for r in rows],'frames','frames')
+    steps=[(step,frame_name(j,n)) for j in report['journeys'] for n,step in enumerate(j['steps'],1)]
+    inventory(steps,'frames/journeys','journey_frames')
     for module,info in modules.items():
         info['frames']=dict(Counter(r['visual']['status'] for r in rows if r['module']==module))
-    for file in sorted((folder/'frames').glob('*.png')):
-        if file.name not in expected:
-            report['gaps'].append(dict(location='frames/'+file.name,reason='no matching case and width'))
+        info['journey_frames']=dict(Counter(s['visual']['status'] for s,_ in steps if s['module']==module))

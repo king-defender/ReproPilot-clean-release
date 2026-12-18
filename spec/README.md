@@ -54,7 +54,7 @@ For a focused check, keep an unchanged copy of the fixture directory. Edit an ex
     python spec/regression.py projects/working --baseline projects/original --fixed --execute --html focused.html
     python spec/regression.py projects/working --fixed --execute --html verification.html
 
-The comparison reads all files in both directories. Scope narrows only for edits to mapped root HTML pages. All journeys run. Unchanged standalone modules are marked skipped. Assume independent pages. Use a full run whenever pages share state, embed one another or reference dependencies outside the pack. Selection cannot detect changes outside those directories, including changes to the runner. No browser runs without --execute. A planning exit of 0 only means planning succeeded. Exit 1 indicates failed checks and 2 indicates gaps or blocked checks. Inspect all statuses. For screenshot comparisons use project.py --mode browser --visual separately.
+The comparison reads all files in both directories. Scope narrows only for edits to mapped root HTML pages. All journeys run. Unchanged standalone modules are marked skipped. Assume independent pages. Use a full run whenever pages share state, embed one another or reference dependencies outside the pack. Selection cannot detect changes outside those directories, including changes to the runner. No browser runs without --execute. A planning exit of 0 only means planning succeeded. Exit 1 indicates failed checks and 2 indicates gaps or blocked checks. Inspect all statuses. Add --visual to include local frame comparisons.
 
 ## Requirement and design traceability 0.18.0
 
@@ -70,7 +70,7 @@ Keep exactly one valid result per module. Check the report for unmapped lines an
     python spec/regression.py --visual --html inventory.html
     python spec/regression.py --execute --fixed --visual --html reviewed.html
 
-Place exported opaque PNGs in the pack's frames directory using the exact case and width shown in the plan, such as frames/C3-1-375.png. Use 375 × 720 for that example, with the form submitted and result visible. No links are fetched. Use Pillow for execution. A planned frame only means the file exists. Extra top-level .png files are flagged. Skipped rows have no comparison. Visual status applies to standalone cases only. Compare on the same browser, operating system and fonts. Any changed RGB pixel requires review, including potential rendering noise. A match alone does not establish design approval. Exit 3 signals outstanding visual work when neither failures nor execution or planning gaps take precedence. Check every status regardless of the exit code.
+Place exported opaque PNGs in the pack's frames directory using the exact case and width shown in the plan, such as frames/C3-1-375.png. Use 375 × 720 for that example, with the form submitted and result visible. No links are fetched. Use Pillow for execution. A planned frame only means the file exists. Extra top-level .png files are flagged. Skipped rows have no comparison. Standalone and journey checks use separate reference paths. Compare on the same browser, operating system and fonts. Any changed RGB pixel requires review, including potential rendering noise. A match alone does not establish design approval. Exit 3 signals outstanding visual work when neither failures nor execution or planning gaps take precedence. Check every status regardless of the exit code.
 
 ## Spreadsheet exports and visual diagnostics 0.19.0
 
@@ -83,3 +83,9 @@ Use either product.md or product.csv in a trusted pack. For CSV, export as UTF-8
 These example rows illustrate quoting. Retain all requirements referenced by journeys.md. Product line numbers include the header. The regression plan lists unresolved lines and the selected source file.
 
 A pixel mismatch includes a bounding rectangle in image pixels. Left and top are included. Right and bottom are excluded. The synthetic demo uses square text inputs to reduce variation seen with rounded corners on Linux Chromium. Refresh only trusted synthetic references when adopting this fixture change. Existing design exports still require review.
+
+## Journey screenshots 0.20.0
+
+Use spec/regression.py --visual to inventory standalone cases and both steps of each journey. Add --execute for local browser comparison. The first frame is checked after submission and before following the link. A failed prerequisite blocks the second step. A visual difference alone leaves functional execution intact.
+
+Place journey references under frames/journeys. For example, Member-2-C1-3-375.png means the Member journey, step 2, case C1-3, width 375. Use the planned path shown in the evidence column. Keep the correct role and preceding state. The standalone reference for the same case cannot substitute for a journey reference. Extra PNGs in either reference directory create planning gaps. Each journey counts once toward functional totals and contributes two visual statuses.

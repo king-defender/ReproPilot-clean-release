@@ -4,6 +4,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
+from run import check_frame
 from project import DEMO, compile_pack, submit
 
 def plan(folder):
@@ -27,7 +28,11 @@ def plan(folder):
                              steps=[first.copy(),dict(last,expected=m[4])]))
     return dict(gaps=report['gaps'],journeys=rows),config
 
-def follow(browser, folder, config, row, fixed):
+def frame_name(row, number):
+    case=row['steps'][number-1]
+    return f"frames/journeys/{row['id']}-{number}-{case['id']}-{row['width']}.png"
+
+def follow(browser, folder, config, row, fixed, visual=False):
     page = browser.new_page(viewport=dict(width=row['width'],height=720),service_workers='block')
     try:
         page.set_default_timeout(2500)
@@ -41,6 +46,8 @@ def follow(browser, folder, config, row, fixed):
             raise ValueError('invalid fixture')
         page.goto(paths[0].as_uri()+('?fixed' if fixed else ''))
         submit(page,start,first,errors)
+        if visual:
+            first['visual']=check_frame(folder/frame_name(row,1),page)
         first['errors'] = errors.copy()
         if first['status']=='fail':
             last.update(status='blocked',reason='prerequisite failed')
@@ -53,6 +60,8 @@ def follow(browser, folder, config, row, fixed):
                 row.update(status="fail",reason="navigation state lost")
                 return
             submit(page,end,last,errors)
+            if visual:
+                last['visual']=check_frame(folder/frame_name(row,2),page)
         row['status'] = 'fail' if any(s['status']=='fail' for s in row['steps']) else 'pass'
     finally:
         page.close()
