@@ -159,7 +159,9 @@ def render(report):
     parts.append('<p>Mapped lines have generated cases. Check execution status separately.</p>')
     for module,info in report.get('trace',{}).items():
         frames=' · '.join(f'{k} {v}' for k,v in info['frames'].items()) or 'none requested or available'
-        parts.append(f"<p><b>{e(module or 'Unassigned')}</b>Mapped lines {e(info['mapped'])} · Unresolved lines {e(info['unresolved'])}<br>Standalone frames · {e(frames)}</p>")
+        steps=' · '.join(f'{k} {v}' for k,v in info.get('journey_frames',{}).items()) or 'none requested or available'
+        summary=f'<br>Journey step frames · {e(steps)}' if report.get('visual_requested') else ''
+        parts.append(f"<p><b>{e(module or 'Unassigned')}</b>Mapped lines {e(info['mapped'])} · Unresolved lines {e(info['unresolved'])}<br>Standalone frames · {e(frames)}{summary}</p>")
     for group in ('cases','journeys'):
         parts.append('<h2>'+group.title()+'</h2><section><table><tr><th>Check<th>Width<th>Status<th>Source<th>Evidence</tr>')
         for r in sorted(report[group],key=lambda r:r['status'] not in ('fail','blocked')):

@@ -17,6 +17,7 @@ class JourneyFrames(unittest.TestCase):
         self.assertIn('frames/journeys/Member-2-C1-3-375.png',names)
         self.assertIn('frames/journeys/Suspended-1-L4-1-375.png',render(r))
         self.assertEqual(r['trace']['Checkout']['journey_frames'],{'missing':8})
+        self.assertIn('Journey step frames · missing 8',render(r))
 
     def test_orphan(self):
         root=self.pack/'frames'/'journeys'
