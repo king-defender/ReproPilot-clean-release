@@ -18,14 +18,18 @@ def run(browser, case, steps, repaired=False, direct=False, capture=None):
     page.route('**/*',lambda r:r.continue_() if r.request.url.startswith('file:') else r.abort())
     try:
         url=Path(case['page']).resolve().as_uri()
+        stage = "navigation"
         page.goto(url+(case['repair'] if repaired else '')+(case['direct'] if direct else ''))
-        for selector in steps:
-            page.locator(selector).click(timeout=900)
+        for n, selector in enumerate(steps, 1):
+            stage = f"click {n}"
+            page.locator(selector).click(timeout=5000)
+        stage = "target visibility"
         el=page.locator(case['target'])
         if case.get('settle'):
             # A fixture signals pending work even when the current frame fits.
-            el.wait_for(state='visible', timeout=1500)
-            handle = el.element_handle(timeout=500)
+            el.wait_for(state='visible', timeout=5000)
+            handle = el.element_handle(timeout=3000)
+            stage = "settling"
             page.wait_for_function('''node => {
                 if (!node.isConnected || node.closest('[aria-busy="true"]')) {
                     delete window.__rpSample;
@@ -42,8 +46,10 @@ def run(browser, case, steps, repaired=False, direct=False, capture=None):
                 if (window.__rpSample?.key !== key)
                     window.__rpSample = {key, since: now};
                 return now - window.__rpSample.since >= 100;
-            }''', arg=handle, timeout=1500, polling='raf')
+            }''', arg=handle, timeout=5000, polling='raf')
+        stage = "measurement"
         if not el.is_visible():
+            print("Target hidden", file=sys.stderr)
             return None
         result=el.evaluate("""node=>({
           content:node.innerText, width:innerWidth,
@@ -58,6 +64,7 @@ def run(browser, case, steps, repaired=False, direct=False, capture=None):
             page.screenshot(path=capture)
         return result
     except PlaywrightTimeout:
+        print(f"Replay timeout during {stage}", file=sys.stderr)
         return None
     finally:
         page.close()
@@ -70,6 +77,11 @@ def main():
         if '--check' in sys.argv:
             result=run(browser,case,steps,'--fixed' in sys.argv)
             if not comparable(result, case):
+                if result:
+                    fields = [k for k in ('width','pressed','selected') if k in case and result.get(k)!=case[k]]
+                    if result['content'] != case['expected']:
+                        fields.append('content')
+                    print('Replay mismatch:', ', '.join(fields), file=sys.stderr)
                 sys.exit(2)
             sys.exit(10 if result['overflow'] else 0)
         folder = Path('report')

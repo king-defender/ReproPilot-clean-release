@@ -62,3 +62,26 @@ class ImportTests(unittest.TestCase):
                      {'steps': steps[:2] + steps[2:3] * 51}]:
             with self.assertRaises(ValueError):
                 convert(data, self.case)
+
+class ExplicitViewport(unittest.TestCase):
+    def test_override_is_selective(self):
+        from import_flow import planner_replay
+        import hashlib
+        case=json.loads(Path('planner.json').read_text())
+        flow=example(case)
+        view=flow['steps'][0]
+        view.update(width=1180,height=850)
+        raw=json.dumps(flow).encode()
+        with self.assertRaises(ValueError):
+            convert(flow,case)
+        converted=planner_replay(raw,case)
+        self.assertEqual(converted['actions'],case['actions'])
+        self.assertEqual(converted['viewport_override'],dict(recorded=[1180,850],
+                         replay=[390,720],sha256=hashlib.sha256(raw).hexdigest()))
+        for change in (dict(hasTouch=True),dict(isMobile=True),dict(width=True),dict(height=0),dict(deviceScaleFactor=2),dict(deviceScaleFactor=True)):
+            altered=dict(flow,steps=[dict(view,**change),*flow['steps'][1:]])
+            with self.assertRaises(ValueError):
+                planner_replay(json.dumps(altered).encode(),case)
+        for event in (dict(type='keyDown',key='Alt'),dict(flow['steps'][2],deviceType='touch')):
+            with self.assertRaises(ValueError):
+                planner_replay(json.dumps(dict(flow,steps=[*flow['steps'],event])).encode(),case)

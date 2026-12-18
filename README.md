@@ -110,3 +110,14 @@ Two checks were deferred on 16 December 2026. Before final submission, revisit b
 
 - Import a genuine Chrome DevTools Recorder export from the planner at 390 × 720. Preserve the original privately, including failures. Confirm the correct week and sidebar, the two retained clicks and 84 → 0 px.
 - Review paired human trials of Recorder with ReproPilot versus Playwright on the same planner task. Alternate the starting tool, separate setup from elapsed time, and retain retries and failed attempts. Automated runtimes do not establish human time savings.
+
+### Explicit Planner viewport override
+
+For a local Planner mouse recording with different desktop dimensions at device scale 1, keep the original private. In a fresh working copy run
+
+    python import_flow.py planner.json ../flow.json --planner-390x720
+    python repro.py report/imported.json
+
+The report labels both viewports. The imported and reduced JSON retain the SHA-256 of the input bytes. This checks the click sequence at 390 × 720 only. It cannot establish the layout at capture time. Touch and keyboard events remain unsupported. Omit the flag for normal validation.
+
+For an inconclusive check (exit 2), inspect stderr for the failing stage or mismatched fields. Clicks and settling each have a five-second limit per operation, with three seconds for handle acquisition. Intentionally unstable controls may report a settling timeout.

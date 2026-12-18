@@ -47,6 +47,14 @@ def render(data, case):
     if case.get('selected'):
         state += ' · aria-selected · ' + ', '.join(
             f'{key} = {value}' for key, value in case['selected'])
+    notice = ''
+    if 'viewport_override' in case:
+        origin = case['viewport_override']
+        w, h = origin['recorded']
+        if (origin['replay'] != [390,720] or width != 390 or case['page'] != 'planner.html'
+                or type(w) is not int or type(h) is not int):
+            raise ValueError('Invalid viewport override')
+        notice = f'<aside>Viewport override · Recorded {w} × {h} · Replayed 390 × 720. Measurements apply only to replay.</aside>'
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -62,7 +70,7 @@ strong{{font-size:24px;color:#126547}}.broken strong{{color:#ac3419}}
 img{{width:100%;margin-top:16px}}a{{color:#12577c}}code{{background:#e5eee9;padding:3px}}
 aside,details{{margin:18px 0}}summary{{cursor:pointer}}
 </style>
-<main>ReproPilot / Offline comparison
+<main>ReproPilot / Offline comparison{notice}
 <h1>Overflow at {width} CSS pixels</h1>
 <p>{escape(case['page'])} · Target <code>{escape(case['target'])}</code></p>
 <aside><b>Click count · {len(data["original"])} to {len(actions)}</b>

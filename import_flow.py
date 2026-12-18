@@ -1,5 +1,6 @@
 """Translate a limited Chrome Recorder click flow without visiting recorded URLs."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -67,15 +68,42 @@ def convert(flow, template):
     return dict(template, actions=actions)
 
 
+def planner_replay(raw, template):
+    """Opt in to a different viewport without translating input events."""
+    flow = json.loads(raw.decode('utf-8-sig'))
+    steps = flow.get('steps') if isinstance(flow, dict) else None
+    if (template.get('page') != 'planner.html' or template.get('width') != 390
+            or not isinstance(steps, list) or not steps or not isinstance(steps[0], dict)
+            or steps[0].get('type') != 'setViewport'):
+        raise ValueError('expected Planner recording with explicit viewport')
+    view = steps[0]
+    if (any(type(view.get(k)) is not int or view[k] <= 0 for k in ('width','height'))
+            or any(view.get(k) is not False for k in ('hasTouch','isMobile','isLandscape'))
+            or type(view.get('deviceScaleFactor')) not in (int, float)
+            or view.get('deviceScaleFactor') != 1):
+        raise ValueError('expected desktop input at scale 1 with positive dimensions')
+    adjusted = dict(view, width=390, height=720)
+    case = convert(dict(flow, steps=[adjusted, *steps[1:]]), template)
+    case['viewport_override'] = dict(recorded=[view['width'],view['height']],
+                                     replay=[390,720], sha256=hashlib.sha256(raw).hexdigest())
+    return case
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', choices=['planner.json', 'case.json', 'delivery.json'])
     parser.add_argument('recording', type=Path)
+    parser.add_argument('--planner-390x720', action='store_true',
+                        help='explicit desktop viewport override for Planner only')
     args = parser.parse_args()
     try:
         template = json.loads(Path(args.fixture).read_text(encoding='utf-8'))
-        flow = json.loads(args.recording.read_text(encoding='utf-8-sig'))
-        case = convert(flow, template)
+        raw = args.recording.read_bytes()
+        if args.planner_390x720:
+            case = planner_replay(raw, template)
+            print('Viewport override', case['viewport_override'])
+        else:
+            case = convert(json.loads(raw.decode('utf-8-sig')), template)
         output = Path('report/imported.json')
         output.parent.mkdir(exist_ok=True)
         with output.open('x', encoding='utf-8') as file:
