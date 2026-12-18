@@ -95,3 +95,4 @@ Place journey references under frames/journeys. For example, Member-2-C1-3-375.p
 Instead of a root product file, place UTF-8 files such as documents/login.md and documents/orders.csv together in a flat documents directory. Each Markdown file starts with its own module heading. Use the same CSV header in each CSV. Keep examples, journeys and project configuration at the pack root. IDs are unique across files. Reports include relative paths and physical line numbers.
 
 In directory mode duplicate IDs and differing quoted rules with the same normalized condition prefix stop planning. Numeric bounds are compared for the same field and range type. This heuristic can flag unrelated prose or miss semantic conflicts. Review gaps manually. Unsupported lines can coexist with runnable cases.
+Focused visual checks keep unchanged standalone pages in the skipped count. Only selected standalone references and all journey steps contribute to the visual exit status.

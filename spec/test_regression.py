@@ -71,3 +71,24 @@ class Regression(unittest.TestCase):
         shutil.copytree(self.pack,baseline)
         self.edit('checkout.html')
         self.assertEqual(run(self.pack,baseline)['scope'],'full')
+
+    def test_focused_reference_inventory(self):
+        self.edit('checkout.html')
+        for directory in ('frames','frames/journeys'):
+            (self.pack/directory).mkdir(exist_ok=True)
+        for row in run(self.pack,DEMO,visual=True)['cases']:
+            if row['status']!='skipped':
+                (self.pack/row['frame']).touch()
+        for journey in run(self.pack,DEMO,visual=True)['journeys']:
+            for step in journey['steps']:
+                (self.pack/step['frame']).touch()
+        baseline=self.pack.parent/"baseline"
+        shutil.copytree(self.pack,baseline)
+        self.edit("checkout.html")
+        report=run(self.pack,baseline,visual=True)
+        self.assertEqual(report['frames'],{'planned':36,'skipped':36})
+        self.assertEqual(outcome(report),0)
+        report['journey_frames']={'missing':1,'planned':15}
+        self.assertEqual(outcome(report),3)
+        report['journey_frames']={'skipped':1,'planned':15}
+        self.assertEqual(outcome(report),3)

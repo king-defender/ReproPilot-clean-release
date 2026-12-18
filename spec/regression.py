@@ -112,7 +112,10 @@ def outcome(report):
     if 'fail' in report['counts']:
         return 1
     allowed={'planned'} if report['mode']=='plan' else {'pass'}
-    states=set(report.get('frames',{})) | set(report.get('journey_frames',{}))
+    states=set(report.get('frames',{}))
+    if report.get('scope')=='focused':
+        states.discard('skipped')
+    states.update(report.get('journey_frames',{}))
     return 3 if states-allowed else 0
 
 def render(report):
