@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 from html import escape
 from qa_trace import trace
+from intake import source_name
 from journey import plan, follow, sync_playwright
 from project import DEMO, compile_pack, visit
 
@@ -39,7 +40,7 @@ def selection(folder, baseline, config, gaps):
     return {m for m,b in config.items() if b['page'] in changes}, changes, 'mapped page edit'
 
 def diagnostic(folder, loc, message):
-    file = 'product.md'
+    file = source_name(folder)
     if isinstance(loc,str) and loc.startswith('journeys.md:'):
         file, number = loc.split(':')
         loc = int(number)
@@ -152,7 +153,7 @@ def render(report):
     parts.append(f"<h2>Planning and execution gaps ({len(report['gaps'])})</h2>")
     for gap in report['gaps']:
         parts.append(f"<p><strong>{e(gap['location'])}</strong> · {e(gap['reason'])} · {e(gap.get('source',''))}</p>")
-    parts.append('<h2>Product requirements</h2>')
+    parts.append('<h2>Product requirements · '+e(report.get('product_source','unavailable'))+'</h2>')
     parts.append('<p>Mapped lines have generated cases. Check execution status separately.</p>')
     for module,info in report.get('trace',{}).items():
         frames=' · '.join(f'{k} {v}' for k,v in info['frames'].items()) or 'none requested or available'
@@ -168,6 +169,8 @@ def render(report):
                 details.append(r['frame']+' · '+v['status']+' '+v.get('reason',''))
                 if 'changed_pixels' in v:
                     details.append(str(v['changed_pixels'])+' changed pixels')
+                if v.get('bounds'):
+                    details.append('Changed region [left, top, right, bottom) '+str(v['bounds']))
             cells = [r['id'],r['width'],r['status'],f"{r['line']} · {r['source']}",' / '.join(filter(None,details))]
             labels = ('Check','Width','Status','Source','Evidence')
             parts.append('<tr>'+''.join(f'<td data-label="{label}" class="{e(r["status"]) if label=="Status" else ""}">'+e(v)+'</td>' for label,v in zip(labels,cells))+'</tr>')

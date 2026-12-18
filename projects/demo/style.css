@@ -2,3 +2,4 @@ body{font:18px system-ui;color:#142f3a;background:#f3f8fa;max-width:400px;margin
 label{display:block;margin:20px 0}
 input:not([type=checkbox]),button{box-sizing:border-box;width:100%;padding:12px;font:inherit;border:1px solid #527581;border-radius:8px}
 button{background:#105456;color:white}
+input:not([type=checkbox]){border-radius:0}

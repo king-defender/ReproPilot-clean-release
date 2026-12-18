@@ -30,6 +30,7 @@ class Checks(unittest.TestCase):
         self.assertEqual(compare(png(),png().getvalue())['status'],'pass')
     def test_pixel(self):
         self.assertEqual(compare(png(),png(altered=True).getvalue())['changed_pixels'],1)
+        self.assertEqual(compare(png(),png(altered=True).getvalue())['bounds'],(1,1,2,2))
     def test_dimensions(self):
         self.assertEqual(compare(png(),png(4).getvalue())['status'],'blocked')
 

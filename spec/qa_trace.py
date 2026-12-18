@@ -2,9 +2,7 @@
 import re
 from collections import Counter
 
-def heading(line):
-    match = re.fullmatch(r'#{1,6}\s+(.+)',line.strip())
-    return match[1].strip() if match else None
+from intake import records, source_name
 
 def normalize(rule):
     patterns = [
@@ -27,16 +25,11 @@ def trace(folder,report,config):
     rows=report['cases']
     covered={r['line'] for r in rows}
     modules={m:dict(mapped=[],unresolved=[],frames={}) for m in config}
-    current=""
-    for number,line in enumerate((folder/'product.md').read_text(encoding='utf8').splitlines(),1):
-        if not line.strip():
-            continue
-        title=heading(line)
-        if title is not None:
-            current=title
-            modules.setdefault(current,dict(mapped=[],unresolved=[],frames={}))
-            continue
+    report['product_source']=source_name(folder)
+    for number,current,_,_,rule in records(folder):
         info=modules.setdefault(current,dict(mapped=[],unresolved=[],frames={}))
+        if rule is None:
+            continue
         info['mapped' if number in covered else 'unresolved'].append(number)
     report['trace']=modules
     if not report['visual_requested']:

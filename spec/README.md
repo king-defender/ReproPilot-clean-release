@@ -71,3 +71,15 @@ Keep exactly one valid result per module. Check the report for unmapped lines an
     python spec/regression.py --execute --fixed --visual --html reviewed.html
 
 Place exported opaque PNGs in the pack's frames directory using the exact case and width shown in the plan, such as frames/C3-1-375.png. Use 375 × 720 for that example, with the form submitted and result visible. No links are fetched. Use Pillow for execution. A planned frame only means the file exists. Extra top-level .png files are flagged. Skipped rows have no comparison. Visual status applies to standalone cases only. Compare on the same browser, operating system and fonts. Any changed RGB pixel requires review, including potential rendering noise. A match alone does not establish design approval. Exit 3 signals outstanding visual work when neither failures nor execution or planning gaps take precedence. Check every status regardless of the exit code.
+
+## Spreadsheet exports and visual diagnostics 0.19.0
+
+Use either product.md or product.csv in a trusted pack. For CSV, export as UTF-8 with the exact header below. Include one requirement per physical line. A blank ID generates a key from the module and sentence. Keep explicit IDs for journey references. All other pack files and sentence patterns stay the same.
+
+    module,id,requirement
+    Login,L1,"When Email is blank, then show ""Email required""."
+    Login,L5,"When the form is submitted successfully, then show ""Signed in""."
+
+These example rows illustrate quoting. Retain all requirements referenced by journeys.md. Product line numbers include the header. The regression plan lists unresolved lines and the selected source file.
+
+A pixel mismatch includes a bounding rectangle in image pixels. Left and top are included. Right and bottom are excluded. The synthetic demo uses square text inputs to reduce variation seen with rounded corners on Linux Chromium. Refresh only trusted synthetic references when adopting this fixture change. Existing design exports still require review.

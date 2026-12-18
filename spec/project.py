@@ -1,4 +1,5 @@
-from qa_trace import heading, normalize
+from qa_trace import normalize
+from intake import records
 import hashlib
 """Compile supported product rules into cases. Never run code from an input pack in logic mode."""
 import argparse, csv, json, os, re, subprocess, tomllib
@@ -51,26 +52,20 @@ def compile_pack(folder):
             fields[r['field']] = r['value']
     sources = {}
     rules, gaps, cases, seen = [], [], [], set()
-    module = None
-    for line,s in enumerate((folder/'product.md').read_text(encoding='utf8').splitlines(),1):
-        if heading(s) is not None:
-            module = heading(s)
+    for line,module,original,key,rule in records(folder):
+        if rule is None:
             if module not in config:
                 gaps.append([line,'unmapped module'])
-        elif s.strip():
-            original = s
-            s = re.sub(r'^(?:[-*]|[0-9]+[.)])\s+', '', s.strip())
-            if not re.match(r'^[A-Za-z0-9_-]+: ', s):
-                digest = hashlib.sha256(f'{module}/{s}'.encode()).hexdigest()[:12]
-                s = f'auto-{digest}: {s}'
-            key,_,rule = s.partition(': ')
-            rule = normalize(rule)
-            if not re.fullmatch('[A-Za-z0-9_-]+',key) or key in seen or module not in config or not rule:
-                gaps.append([line,'check module, unique ID and requirement'])
-                continue
-            seen.add(key)
-            sources[key] = original
-            rules.append((line,module,key,rule))
+            continue
+        if not key:
+            digest = hashlib.sha256(f'{module}/{rule}'.encode()).hexdigest()[:12]
+            key = f'auto-{digest}'
+        if not re.fullmatch('[A-Za-z0-9_-]+',key) or key in seen or module not in config or not rule:
+            gaps.append([line,'check module, unique ID and requirement'])
+            continue
+        seen.add(key)
+        sources[key] = original
+        rules.append((line,module,key,normalize(rule)))
     for name in config:
         successes = [m[1] for _,mod,_,rule in rules if mod==name and
                       (m:=re.fullmatch(r'Valid input shows "([^"]+)"\.',rule))]

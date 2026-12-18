@@ -54,7 +54,7 @@ def compare(reference, actual):
         channels = diff.split()
         peak = ImageChops.lighter(ImageChops.lighter(*channels[:2]), channels[2])
         changed = sum(peak.histogram()[1:])
-        return dict(status='review' if changed else 'pass', changed_pixels=changed)
+        return dict(status='review' if changed else 'pass', changed_pixels=changed, bounds=peak.getbbox())
 
 def check_frame(ref, page):
     try:
