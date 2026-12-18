@@ -1,5 +1,7 @@
 widths = [320, 375, 768, 1280]
 [Login]
+session_key = "demoRole"
+session_values = { L5-1 = "member", L4-1 = "guest" }
 next_link = "Continue"
 next_query = "journey"
 next_fixed_query = "journey&fixed"

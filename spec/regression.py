@@ -171,6 +171,8 @@ def render(report):
             details = [r.get('reason','')]
             for s in r.get('steps',[r]):
                 details.append(f"{s['module']} {s['id']} · {s['status']} · expected {s['expected']} · observed {s.get('actual','—')} · overflow {s.get('overflow_px','—')} · errors {s.get('errors',[])} "+s.get('reason',''))
+                if s.get('session_match'):
+                    details.append('Session matched after submit' if s is r['steps'][0] else 'Session matched on arrival')
                 if 'frame' in s:
                     v=s['visual']
                     details.append(s['frame']+' · '+v['status']+' '+v.get('reason',''))

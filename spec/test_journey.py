@@ -35,3 +35,17 @@ class Planning(unittest.TestCase):
         rows=plan(self.folder)[0]['journeys']
         rows[0]['steps'][0]['status']='fail'
         self.assertEqual(rows[1]['steps'][0]['status'],'planned')
+
+    def test_missing_session_rule(self):
+        path=self.folder/'project.toml'
+        path.write_text(path.read_text().replace('L4-1 = "guest"','L4-1 = ""'))
+        result,_=plan(self.folder)
+        self.assertEqual(len(result['journeys']),4)
+        self.assertIn('session mapping',result['gaps'][0][1])
+
+    def test_legacy_pack(self):
+        path=self.folder/'project.toml'
+        path.write_text('\n'.join(l for l in path.read_text().splitlines() if not l.startswith('session_')))
+        result,_=plan(self.folder)
+        self.assertFalse(result['gaps'])
+        self.assertEqual(len(result['journeys']),8)

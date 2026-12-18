@@ -96,3 +96,12 @@ Instead of a root product file, place UTF-8 files such as documents/login.md and
 
 In directory mode duplicate IDs and differing quoted rules with the same normalized condition prefix stop planning. Numeric bounds are compared for the same field and range type. This heuristic can flag unrelated prose or miss semantic conflicts. Review gaps manually. Unsupported lines can coexist with runnable cases.
 Focused visual checks keep unchanged standalone pages in the skipped count. Only selected standalone references and all journey steps contribute to the visual exit status.
+
+### Session checks for two-step journeys
+
+In the starting module in project.toml, set both optional fields together.
+
+    session_key = "demoRole"
+    session_values = { L5-1 = "member", L4-1 = "guest" }
+
+Map every starting case used by a journey. Missing mappings create planning gaps. The browser compares the synthetic sessionStorage value after the first submission and again on arrival before the second submission. A mismatch fails the journey and blocks the next action even if the fallback message looks correct. Reports record the comparison as a boolean. Use dummy values only. Omit both fields for journeys without state checks. Run python spec/check_session.py for the two-role fault controls.

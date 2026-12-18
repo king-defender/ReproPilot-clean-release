@@ -7,6 +7,21 @@ from playwright.sync_api import sync_playwright
 from run import check_frame
 from project import DEMO, compile_pack, submit
 
+def state_rule(binding, case_id):
+    if 'session_key' not in binding and 'session_values' not in binding:
+        return None
+    key = binding.get('session_key')
+    values = binding.get('session_values')
+    expected = values.get(case_id) if isinstance(values, dict) else None
+    if not all(isinstance(v, str) and v.strip() for v in (key, expected)):
+        raise ValueError('incomplete synthetic session mapping')
+    return [key, expected]
+
+
+def matches_state(page, rule):
+    return page.evaluate('([key, value]) => sessionStorage.getItem(key) === value', rule)
+
+
 def plan(folder):
     report, config = compile_pack(folder)
     index = {c['id']:c for c in report['cases']}
@@ -22,6 +37,11 @@ def plan(folder):
         first, last = (index[k] for k in m.group(2,3))
         if first['module']==last['module'] or not config[first['module']].get('next_link'):
             report['gaps'].append([f'journeys.md:{line}','need distinct modules and next_link'])
+            continue
+        try:
+            state_rule(config[first['module']], first['id'])
+        except ValueError as exc:
+            report['gaps'].append([f'journeys.md:{line}',str(exc)])
             continue
         for w in report['widths']:
             rows.append(dict(id=m[1],line=line,source=source,width=w,status='planned',
@@ -49,6 +69,11 @@ def follow(browser, folder, config, row, fixed, visual=False):
         if visual:
             first['visual']=check_frame(folder/frame_name(row,1),page)
         first['errors'] = errors.copy()
+        rule = state_rule(start, first['id'])
+        if rule and first['status']=='pass':
+            first['session_match'] = matches_state(page,rule)
+            if not first['session_match']:
+                first.update(status='fail',reason='session mismatch after submit')
         if first['status']=='fail':
             last.update(status='blocked',reason='prerequisite failed')
         else:
@@ -59,6 +84,12 @@ def follow(browser, folder, config, row, fixed, visual=False):
                 last.update(status="blocked",reason="destination query mismatch")
                 row.update(status="fail",reason="navigation state lost")
                 return
+            if rule:
+                last['session_match'] = matches_state(page,rule)
+                if not last['session_match']:
+                    last.update(status='blocked',reason='session mismatch on arrival')
+                    row.update(status='fail',reason='navigation state lost')
+                    return
             submit(page,end,last,errors)
             if visual:
                 last['visual']=check_frame(folder/frame_name(row,2),page)
