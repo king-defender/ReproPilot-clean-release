@@ -41,8 +41,8 @@ def selection(folder, baseline, config, gaps):
 
 def diagnostic(folder, loc, message):
     file = source_name(folder)
-    if isinstance(loc,str) and loc.startswith('journeys.md:'):
-        file, number = loc.split(':')
+    if isinstance(loc,str) and loc.startswith(('journeys.md:', 'documents/')):
+        file, number = loc.rsplit(':',1)
         loc = int(number)
     if isinstance(loc,int):
         source = (folder/file).read_text(encoding='utf8').splitlines()[loc-1]

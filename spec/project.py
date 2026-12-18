@@ -52,6 +52,7 @@ def compile_pack(folder):
             fields[r['field']] = r['value']
     sources = {}
     rules, gaps, cases, seen = [], [], [], set()
+    identities, constraints = {}, {}
     for line,module,original,key,rule in records(folder):
         if rule is None:
             if module not in config:
@@ -60,6 +61,18 @@ def compile_pack(folder):
         if not key:
             digest = hashlib.sha256(f'{module}/{rule}'.encode()).hexdigest()[:12]
             key = f'auto-{digest}'
+        if isinstance(line,str):
+            if key in identities:
+                raise ValueError(f'Duplicate ID {key} at {identities[key]} and {line}')
+            identities[key]=line
+            normalized=normalize(rule)
+            prefix=normalized.partition('"')[0].strip()
+            slot=(module,re.sub(r' (must contain|must be between) .*',r' \1',prefix))
+            if '"' in normalized and slot in constraints:
+                previous,location=constraints[slot]
+                if previous!=normalized:
+                    raise ValueError(f'Conflicting rules at {location} and {line}')
+            constraints[slot]=(normalized,line)
         if not re.fullmatch('[A-Za-z0-9_-]+',key) or key in seen or module not in config or not rule:
             gaps.append([line,'check module, unique ID and requirement'])
             continue

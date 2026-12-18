@@ -60,3 +60,39 @@ class Intake(unittest.TestCase):
         r=run(self.pack)
         self.assertEqual(outcome(r),0)
         self.assertEqual(len([c for c in r['cases'] if c['id'].startswith('auto-')]),4)
+
+    def split(self,extra):
+        docs=self.pack/'documents'
+        docs.mkdir()
+        self.csv.rename(docs/'base.csv')
+        (docs/'extra.md').write_text(extra)
+
+    def test_mixed(self):
+        self.split('# Login\nL6: When Code is blank, then show "Enter code".')
+        r=run(self.pack)
+        self.assertEqual(outcome(r),0)
+        self.assertEqual(len(r['cases']),76)
+        self.assertIn('documents/extra.md:2',render(r))
+        self.assertIn('documents/base.csv:2',r['trace']['Login']['mapped'])
+
+    def test_collision(self):
+        self.split('# Login\nL1: Something else')
+        r=run(self.pack,execute=True)
+        self.assertEqual(r['counts'],{})
+        self.assertIn('Duplicate ID',r['gaps'][0]['reason'])
+
+    def test_conflict(self):
+        self.split('# Checkout\nX: Quantity must be between 1 and 20. Show "Wrong" otherwise.')
+        r=run(self.pack,execute=True)
+        self.assertEqual(r['counts'],{})
+        self.assertIn('Conflicting rules',r['gaps'][0]['reason'])
+
+    def test_duplicate_unmapped(self):
+        self.split('# Unknown\nL1: Bad')
+        self.assertEqual(run(self.pack,execute=True)['counts'],{})
+
+    def test_gap_source(self):
+        self.split('# Login\nZ: Missing feature')
+        r=run(self.pack)
+        self.assertEqual(r['gaps'][0]['source'],'Z: Missing feature')
+        self.assertEqual(r['gaps'][0]['location'],'documents/extra.md:2')
