@@ -49,3 +49,21 @@ class Planning(unittest.TestCase):
         result,_=plan(self.folder)
         self.assertFalse(result['gaps'])
         self.assertEqual(len(result['journeys']),8)
+
+    def test_booking(self):
+        report,_=plan(DEMO.parent/'booking')
+        self.assertFalse(report['gaps'])
+        self.assertEqual(len(report['journeys']),4)
+        for row in report['journeys']:
+            self.assertEqual([s['module'] for s in row['steps']],['Route','Seat','Ticket'])
+
+    def test_second_link(self):
+        folder=self.folder.parent/'booking'
+        shutil.copytree(DEMO.parent/'booking',folder)
+        path=folder/'project.toml'
+        first,second=path.read_text().split('[Seat]')
+        for replacement in ('true','"  "','7'):
+            path.write_text(first+'[Seat]'+second.replace('"Continue"',replacement))
+            report,_=plan(folder)
+            self.assertFalse(report['journeys'])
+            self.assertIn('next_link',report['gaps'][0][1])

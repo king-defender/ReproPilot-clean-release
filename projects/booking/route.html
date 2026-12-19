@@ -1,0 +1,21 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width">
+<title>Route</title>
+<link rel="stylesheet" href="style.css">
+<main>
+  <small>FIELD TRIPS / 01</small>
+  <h1>Route</h1>
+  <p>Riverside to Old Town</p>
+  <button>Select route</button>
+  <p role="status"></p>
+  <a href="seat.html?trip">Continue</a>
+</main>
+<script>
+  const params = new URLSearchParams(location.search)
+  document.querySelector('button').onclick = () => {
+    document.querySelector('[role=status]').textContent = 'Route selected'
+    sessionStorage.setItem('stage','Route')
+    const link = document.querySelector('a')
+    if (params.has('fixed')) link.search = '?trip&fixed'
+  }
+</script>

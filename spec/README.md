@@ -39,7 +39,7 @@ Under a mapped heading in product.md, bullets may omit IDs. For example
 
 IDs derive from module and sentence text. Edits can invalidate references. Keep explicit IDs for stable journeys. Reports include original text, normalized rule and per-module counts. Unsupported lines create gaps. This is a limited grammar.
 
-Run python spec/journey.py --fixed for the two-page demo. Without --fixed the member journey intentionally fails at 10 items. Each journeys.md line names a journey, a starting case and a destination case, then the expected destination status in quotes. Copy IDs from the plan. The second case supplies fields, with its original expected result overridden by the journey. Map next_link on the starting module in project.toml. The fixture link handles propagation of fixed mode. Chromium sessionStorage simulates membership only. Each journey starts fresh. No visual comparison in this command. Inspect gaps and step_counts alongside journey totals.
+Run python spec/journey.py --fixed for the two-page demo. Without --fixed the member journey intentionally fails at 10 items. Each journeys.md line names a journey, a starting case and a destination case, then the expected destination status in quotes. Copy IDs from the plan. The final case supplies fields, with its original expected result overridden by the journey. Map next_link, next_query and next_fixed_query on each departing module in project.toml. The fixture link handles propagation of fixed mode. Chromium sessionStorage simulates membership only. Each journey starts fresh. No visual comparison in this command. Inspect gaps and step_counts alongside journey totals.
 Set next_query and next_fixed_query on the starting module to the exact destination query without the question mark. Use empty strings for no query.
 
 ## Regression preview 0.17.0
@@ -86,9 +86,9 @@ A pixel mismatch includes a bounding rectangle in image pixels. Left and top are
 
 ## Journey screenshots 0.20.0
 
-Use spec/regression.py --visual to inventory standalone cases and both steps of each journey. Add --execute for local browser comparison. The first frame is checked after submission and before following the link. A failed prerequisite blocks the second step. A visual difference alone leaves functional execution intact.
+Use spec/regression.py --visual to inventory standalone cases and every step of each journey. Add --execute for local browser comparison. The first frame is checked after submission and before following the link. A failed prerequisite blocks all later steps. A visual difference alone leaves functional execution intact.
 
-Place journey references under frames/journeys. For example, Member-2-C1-3-375.png means the Member journey, step 2, case C1-3, width 375. Use the planned path shown in the evidence column. Keep the correct role and preceding state. The standalone reference for the same case cannot substitute for a journey reference. Extra PNGs in either reference directory create planning gaps. Each journey counts once toward functional totals and contributes two visual statuses.
+Place journey references under frames/journeys. For example, Member-2-C1-3-375.png means the Member journey, step 2, case C1-3, width 375. Use the planned path shown in the evidence column. Keep the correct role and preceding state. The standalone reference for the same case cannot substitute for a journey reference. Extra PNGs in either reference directory create planning gaps. Each journey counts once toward functional totals and contributes one visual status per step.
 
 ### Multiple product documents
 
@@ -97,11 +97,26 @@ Instead of a root product file, place UTF-8 files such as documents/login.md and
 In directory mode duplicate IDs and differing quoted rules with the same normalized condition prefix stop planning. Numeric bounds are compared for the same field and range type. This heuristic can flag unrelated prose or miss semantic conflicts. Review gaps manually. Unsupported lines can coexist with runnable cases.
 Focused visual checks keep unchanged standalone pages in the skipped count. Only selected standalone references and all journey steps contribute to the visual exit status.
 
-### Session checks for two-step journeys
+### Session checks for journeys
 
 In the starting module in project.toml, set both optional fields together.
 
     session_key = "demoRole"
     session_values = { L5-1 = "member", L4-1 = "guest" }
 
-Map every starting case used by a journey. Missing mappings create planning gaps. The browser compares the synthetic sessionStorage value after the first submission and again on arrival before the second submission. A mismatch fails the journey and blocks the next action even if the fallback message looks correct. Reports record the comparison as a boolean. Use dummy values only. Omit both fields for journeys without state checks. Run python spec/check_session.py for the two-role fault controls.
+Map every starting case used by a journey. Missing mappings create planning gaps. The browser compares the synthetic sessionStorage value after each configured submission and again on arrival before the next submission. A mismatch fails the journey and blocks the next action even if the fallback message looks correct. Reports record the comparison as a boolean. Use dummy values only. Omit both fields for journeys without state checks. Run python spec/check_session.py for the two-role fault controls.
+
+### Three-module booking example
+
+Run from the source root with new filenames for the reports.
+
+    python spec/regression.py projects/booking --execute --html seat.html
+    python spec/regression.py projects/booking --execute --fixed --html ticket.html
+
+The line in projects/booking/journeys.md reads
+
+    Trip: Route-1 > Seat-1 > Ticket-1 => "Ticket issued"
+
+Each intermediate case keeps its own expected message. The quoted text applies to the final step. Each transition follows the configured link, checks its destination and query, and verifies any configured synthetic session value. Adjacent modules must differ. The booking pack uses one outgoing link per module.
+
+Standalone checks succeed even when Seat fails after Route selection. The broken run should exit 1 and block ticket submission at four widths. The repaired run should exit 0. Visual comparisons require separate references. Missing references remain explicitly marked.

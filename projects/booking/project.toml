@@ -1,0 +1,20 @@
+widths = [320, 375, 768, 1280]
+[Route]
+page = "route.html"
+button = "Select route"
+next_link = "Continue"
+next_query = "trip"
+next_fixed_query = "trip&fixed"
+session_key = "stage"
+session_values = { Route-1 = "Route" }
+[Seat]
+page = "seat.html"
+button = "Reserve seat"
+next_link = "Continue"
+next_query = "trip"
+next_fixed_query = "trip&fixed"
+session_key = "stage"
+session_values = { Seat-1 = "Seat" }
+[Ticket]
+page = "ticket.html"
+button = "Issue ticket"

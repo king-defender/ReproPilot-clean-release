@@ -1,4 +1,4 @@
-"""Two-module synthetic journeys on one page per isolated browser context."""
+"""Multi-module synthetic journeys on one page per isolated browser context."""
 import argparse, json, os, re
 from collections import Counter
 from pathlib import Path
@@ -29,23 +29,28 @@ def plan(folder):
     for line, source in enumerate((folder/'journeys.md').read_text(encoding='utf8').splitlines(),1):
         if not source.strip():
             continue
-        m = re.fullmatch(r'(\w+): ([\w-]+) > ([\w-]+) => "([^"]+)"',source)
-        if not m or m[1] in seen or any(k not in index for k in m.group(2,3)):
+        m = re.fullmatch(r'(\w+): ([\w-]+(?: > [\w-]+)+) => "([^"]+)"',source)
+        keys = m[2].split(' > ') if m else []
+        if not m or m[1] in seen or any(k not in index for k in keys):
             report['gaps'].append([f'journeys.md:{line}','check ID, syntax and case references'])
             continue
         seen.add(m[1])
-        first, last = (index[k] for k in m.group(2,3))
-        if first['module']==last['module'] or not config[first['module']].get('next_link'):
-            report['gaps'].append([f'journeys.md:{line}','need distinct modules and next_link'])
-            continue
+        chain = [index[key] for key in keys]
         try:
-            state_rule(config[first['module']], first['id'])
+            for current, destination in zip(chain,chain[1:]):
+                binding = config[current['module']]
+                link = binding.get('next_link')
+                if current['module']==destination['module'] or not isinstance(link,str) or not link.strip():
+                    raise ValueError('need distinct modules and next_link')
+                if any(not isinstance(binding.get(k),str) for k in ('next_query','next_fixed_query')):
+                    raise ValueError('missing destination query mapping')
+                state_rule(binding,current['id'])
         except ValueError as exc:
             report['gaps'].append([f'journeys.md:{line}',str(exc)])
             continue
         for w in report['widths']:
             rows.append(dict(id=m[1],line=line,source=source,width=w,status='planned',
-                             steps=[first.copy(),dict(last,expected=m[4])]))
+                             steps=[s.copy() for s in chain[:-1]]+[dict(chain[-1],expected=m[3])]))
     return dict(gaps=report['gaps'],journeys=rows),config
 
 def frame_name(row, number):
@@ -59,41 +64,49 @@ def follow(browser, folder, config, row, fixed, visual=False):
         errors = []
         page.on('pageerror',lambda e:errors.append(type(e).__name__))
         page.route('**/*',lambda r:r.continue_() if r.request.url.startswith('file:') else r.abort())
-        first, last = row['steps']
-        start, end = [config[s['module']] for s in row['steps']]
-        paths = [(folder/b['page']).resolve() for b in (start,end)]
+        steps = row['steps']
+        bindings = [config[s['module']] for s in steps]
+        paths = [(folder/b['page']).resolve() for b in bindings]
         if any(p.parent!=folder or p.suffix!='.html' or not p.is_file() for p in paths):
             raise ValueError('invalid fixture')
         page.goto(paths[0].as_uri()+('?fixed' if fixed else ''))
-        submit(page,start,first,errors)
-        if visual:
-            first['visual']=check_frame(folder/frame_name(row,1),page)
-        first['errors'] = errors.copy()
-        rule = state_rule(start, first['id'])
-        if rule and first['status']=='pass':
-            first['session_match'] = matches_state(page,rule)
-            if not first['session_match']:
-                first.update(status='fail',reason='session mismatch after submit')
-        if first['status']=='fail':
-            last.update(status='blocked',reason='prerequisite failed')
-        else:
-            page.get_by_role('link',name=start['next_link'],exact=True).click()
-            page.wait_for_url(lambda url:urlsplit(url)._replace(query='',fragment='').geturl()==paths[1].as_uri())
-            expected = start["next_fixed_query" if fixed else "next_query"]
-            if urlsplit(page.url).query != expected:
-                last.update(status="blocked",reason="destination query mismatch")
-                row.update(status="fail",reason="navigation state lost")
-                return
-            if rule:
-                last['session_match'] = matches_state(page,rule)
-                if not last['session_match']:
-                    last.update(status='blocked',reason='session mismatch on arrival')
-                    row.update(status='fail',reason='navigation state lost')
-                    return
-            submit(page,end,last,errors)
+        for i, step in enumerate(steps):
+            binding = bindings[i]
+            submit(page,binding,step,errors)
+            step['errors'] = errors.copy()
             if visual:
-                last['visual']=check_frame(folder/frame_name(row,2),page)
-        row['status'] = 'fail' if any(s['status']=='fail' for s in row['steps']) else 'pass'
+                step['visual']=check_frame(folder/frame_name(row,i+1),page)
+            if step['status']=='fail':
+                break
+            if i+1==len(steps):
+                row['status']='pass'
+                return
+            rule = state_rule(binding,step['id'])
+            if rule:
+                key = 'session_match' if i==0 else 'outgoing_session_match'
+                step[key] = matches_state(page,rule)
+                if not step[key]:
+                    step.update(status='fail',reason='session mismatch after submit')
+                    break
+            following = steps[i+1]
+            page.get_by_role('link',name=binding['next_link'],exact=True).click()
+            destination = paths[i+1].as_uri()
+            page.wait_for_url(lambda url:urlsplit(url)._replace(query='',fragment='').geturl()==destination)
+            expected = binding['next_fixed_query' if fixed else 'next_query']
+            if urlsplit(page.url).query != expected:
+                following.update(status='blocked',reason='destination query mismatch')
+                row['reason']='navigation state lost'
+                break
+            if rule:
+                following['session_match'] = matches_state(page,rule)
+                if not following['session_match']:
+                    following.update(status='blocked',reason='session mismatch on arrival')
+                    row['reason']='navigation state lost'
+                    break
+        row['status']='fail'
+        for remaining in steps[i+1:]:
+            if remaining['status']=='planned':
+                remaining.update(status='blocked',reason='prerequisite failed')
     finally:
         page.close()
 
