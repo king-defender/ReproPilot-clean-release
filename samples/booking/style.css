@@ -1,0 +1,6 @@
+body {background:#ecf1eb;color:#143a34;font:16px/1.5 system-ui;margin:6vw}
+main {background:white;border-top:6px solid #247565;padding:24px;max-width:420px;margin:auto}
+small {letter-spacing:.14em;font-weight:bold}
+h1 {margin:12px 0}
+button {font:inherit;color:white;background:#155846;border:none;padding:12px 20px;border-radius:8px}
+a {color:#205d50}

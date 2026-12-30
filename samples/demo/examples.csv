@@ -1,0 +1,5 @@
+module,field,value
+Login,Email,qa@example.test
+Login,Code,12345
+Checkout,Quantity,2
+Checkout,Address,Sample street
