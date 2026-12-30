@@ -1,0 +1,17 @@
+report/
+*.bundle
+__pycache__/
+.venv/
+.env
+
+/evidence/
+/RUN.md
+*.zip
+
+# Local captures and QA output
+/frames/
+/reports/
+/recordings/
+/private/
+*.tgz
+.env.*

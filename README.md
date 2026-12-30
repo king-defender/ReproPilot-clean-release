@@ -1,4 +1,16 @@
-# ReproPilot · Offline layout regression preview
+# ReproPilot · Synthetic journey QA
+
+A seat selection can pass in isolation and fail after a route change. ReproPilot checks both paths against explicit requirements and compares screenshots with supplied references. See [the project guide](spec/README.md) for supported inputs and limitations.
+
+## Reproducing the December 30 rehearsal
+
+Use the matching RC16 runnable package and follow README-FIRST.md in an authorized isolated Linux environment. Its pinned container, fonts and browser define the visual baseline. The developer setup below does not reproduce that environment. Only use synthetic fixtures. Reports can contain imported values. Keep recordings, generated reports and credentials out of Git.
+
+The isolated run passed 57 unit tests, 96 repaired functional checks and 112 repaired image comparisons. The seeded controls reproduced 12 failing checks across three scenarios and four widths. Both repaired Offers paths fit at 161 widths. The synthetic Planner replay reduced five clicks to two and overflow from 84 px to zero.
+
+The separate verify.py suite did not run. Its Shop, Delivery and Reading Shelf replay assertions remain unverified for this candidate. The private six-click Recorder example was not repeated. No human timing or native mobile claim is made.
+
+## Layout regression examples
 
 Compare direct entry with a sequence of clicks. ReproPilot removes one click at a time while preserving a right-edge overflow, then checks the supplied repair in a fresh browser context.
 
@@ -19,7 +31,7 @@ Use Python 3.12 in a fresh virtual environment. From this folder run the command
 
 Open report/index.html. The Saved tab should keep one of four clicks. The shelf may scroll internally after the repair. The page itself should fit. Report generation replaces the previous comparison. A failed run can leave the previous report in place. Check the exit code first.
 
-For the full local checks run the following commands.
+These are additional developer checks. The December 30 run executed test.py and omitted verify.py.
 
     python test.py
     python verify.py
